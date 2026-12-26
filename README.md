@@ -1,3 +1,40 @@
+**English** &nbsp; / &nbsp; [Español](README.es.md)
+
+<h1 align="center">GRE over IPsec with IKEv1</h1>
+
+<p align="center"><a href="https://youtu.be/opI3pn_s4aI">Watch the lab</a> &nbsp; · &nbsp; <a href="docs/Documentacion%20Tecnica%20Profesional.pdf">Technical report (ES)</a> &nbsp; · &nbsp; <a href="./scripts/">Configuration files</a></p>
+
+Compare the GRE interface and remote route with the security associations that protect the encapsulated packets.
+
+> **Legacy lab.** IKEv1 is deprecated. This setup is kept for comparison and maintenance of older installations. [RFC 9395](https://www.rfc-editor.org/rfc/rfc9395.html)
+
+![Original topology · GRE over IPsec with IKEv1](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
+
+## Read the evidence
+
+| Sequence | Capture | Source |
+|---|---|---|
+| 1 | [Tunnel0](images/MichaelRobles_2025-0845_03-R2-Show-Interface-Tunnel0_P3.png) | Image 03 |
+| 2 | [Route to LAN B](images/MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png) | Image 04 |
+| 3 | [IKE state](images/MichaelRobles_2025-0845_05-R1-Show-Crypto-ISAKMP-SA_P3.png) | Image 05 |
+| 4 | [IPsec counters](images/MichaelRobles_2025-0845_07-R1-Show-Crypto-IPSec-SA_P3.png) | Image 07 |
+| 5 | [A to B](images/MichaelRobles_2025-0845_08-PC-A-Ping-PC-B_P3.png) | Image 08 |
+| 6 | [B to A](images/MichaelRobles_2025-0845_09-PC-B-Ping-PC-A_P3.png) | Image 09 |
+
+The outer peer addresses must remain reachable outside GRE. Compare the route to the peer with the route to the remote host.
+
+[All captures](./images/) · [Verification sheet](docs/check.md)
+
+The screenshots come from the original lab. Reproduce only inside an isolated network with your own addresses and credentials.
+
+---
+
+[MIT](LICENSE) for original contributions by Michael Robles. Third-party code, brands and assets retain their own terms.
+
+<a id="original"></a>
+<details>
+<summary>Original documentation / Documento original</summary>
+
 # VPN IPSec IKEv1 Site-to-Site con Túnel GRE
 
 ![Platform](https://img.shields.io/badge/Platform-Cisco%20IOS-blue)
@@ -695,3 +732,6 @@ La VPN IPSec IKEv1 Site-to-Site con túnel GRE fue configurada correctamente. R1
 Las evidencias muestran que el túnel GRE quedó en estado `up/up`, que IKEv1 alcanzó el estado `QM_IDLE ACTIVE`, que IPSec cifró tráfico GRE y que PC-A y PC-B lograron comunicarse correctamente.
 
 Con esto se confirma que GRE creó el túnel lógico entre ambos sitios, mientras que IPSec aseguró la comunicación a través de la red intermedia representada por el ISP.
+
+
+</details>
