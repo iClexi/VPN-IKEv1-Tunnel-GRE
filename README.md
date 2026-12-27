@@ -1,394 +1,236 @@
-**English** &nbsp; / &nbsp; [Español](README.es.md)
+<p align="right"><a href="README.es.md">Español</a></p>
 
 <h1 align="center">GRE over IPsec with IKEv1</h1>
 
-<p align="center"><a href="https://youtu.be/opI3pn_s4aI">Watch the lab</a> &nbsp; · &nbsp; <a href="docs/Documentacion%20Tecnica%20Profesional.pdf">Technical report (ES)</a> &nbsp; · &nbsp; <a href="./scripts/">Configuration files</a></p>
+[Video](https://youtu.be/opI3pn_s4aI) · [Technical report (PDF)](docs/technical-report.en.pdf) · [Device configurations](scripts/)
 
-Compare the GRE interface and remote route with the security associations that protect the encapsulated packets.
+R1 and R2 route both LANs through a GRE tunnel in GNS3. The WAN access lists match GRE protocol `47` between the two public endpoints. IKEv1 negotiates the security associations and IPsec protects the encapsulated packets.
 
-> **Legacy lab.** IKEv1 is deprecated. This setup is kept for comparison and maintenance of older installations. [RFC 9395](https://www.rfc-editor.org/rfc/rfc9395.html)
-
-![Original topology · GRE over IPsec with IKEv1](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
-
-## Read the evidence
-
-| Sequence | Capture | Source |
-|---|---|---|
-| 1 | [Tunnel0](images/MichaelRobles_2025-0845_03-R2-Show-Interface-Tunnel0_P3.png) | Image 03 |
-| 2 | [Route to LAN B](images/MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png) | Image 04 |
-| 3 | [IKE state](images/MichaelRobles_2025-0845_05-R1-Show-Crypto-ISAKMP-SA_P3.png) | Image 05 |
-| 4 | [IPsec counters](images/MichaelRobles_2025-0845_07-R1-Show-Crypto-IPSec-SA_P3.png) | Image 07 |
-| 5 | [A to B](images/MichaelRobles_2025-0845_08-PC-A-Ping-PC-B_P3.png) | Image 08 |
-| 6 | [B to A](images/MichaelRobles_2025-0845_09-PC-B-Ping-PC-A_P3.png) | Image 09 |
-
-The outer peer addresses must remain reachable outside GRE. Compare the route to the peer with the route to the remote host.
-
-[All captures](./images/) · [Verification sheet](docs/check.md)
-
-The screenshots come from the original lab. Reproduce only inside an isolated network with your own addresses and credentials.
-
----
-
-[MIT](LICENSE) for original contributions by Michael Robles. Third-party code, brands and assets retain their own terms.
-
-<a id="original"></a>
-<details>
-<summary>Original documentation / Documento original</summary>
-
-# VPN IPSec IKEv1 Site-to-Site con Túnel GRE
-
-![Platform](https://img.shields.io/badge/Platform-Cisco%20IOS-blue)
-![Environment](https://img.shields.io/badge/Environment-GNS3%20%7C%20IOSvL2-orange)
-![VPN](https://img.shields.io/badge/VPN-IPSec%20IKEv1-success)
-![Tunnel](https://img.shields.io/badge/Tunnel-GRE-informational)
-![Use](https://img.shields.io/badge/Use-Controlled%20Lab-yellow)
-![Topic](https://img.shields.io/badge/Topic-Network%20Security-purple)
-
----
-
-## Información del proyecto
-
-**Autor:** Michael David Robles Fermín  
-
-**Matrícula:** 2025-0845  
-
-**Asignatura:** Seguridad de Redes  
-
-**Repositorio:** https://github.com/iClexi/VPN-IKEv1-Tunnel-GRE  
-
-**Video demostrativo:**  
-https://youtu.be/opI3pn_s4aI  
-
-**Documentación técnica profesional:**  
-[Ver documentación técnica profesional](docs/Documentacion%20Tecnica%20Profesional.pdf)  
-
-**Ubicación directa:** `docs/Documentacion Tecnica Profesional.pdf`
-
----
-
-## Vista general de la topología
-
-La práctica fue desarrollada en GNS3 utilizando una topología Site-to-Site punto a punto. El diseño mantiene dos redes LAN separadas, un router en cada extremo y un router ISP funcionando como red intermedia.
+## GNS3 topology
 
 ```text
 PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 ```
 
-![Topología general](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
+![General topology](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
 
-En esta topología, **R1** y **R2** son los routers peers que establecen el túnel GRE y la protección IPSec. El router **ISP** solamente permite conectividad entre las interfaces WAN de R1 y R2. El ISP no participa en la negociación IKEv1, no cifra tráfico y no tiene configuración de VPN.
-
----
-
-## Descripción general
-
-Este repositorio contiene la configuración, evidencias y documentación de una **VPN IPSec IKEv1 Site-to-Site con túnel GRE**.
-
-La finalidad del laboratorio es permitir la comunicación entre dos redes LAN diferentes:
-
-```text
-LAN A: 192.168.45.0/24
-LAN B: 192.168.84.0/24
-```
-
-Para lograr esto se configuró un túnel GRE entre R1 y R2. Luego ese túnel GRE fue protegido con IPSec utilizando IKEv1.
-
-La idea principal de esta práctica es:
-
-```text
-GRE crea el túnel.
-IPSec protege el túnel.
-IKEv1 negocia la seguridad de IPSec.
-```
-
-GRE permite crear un enlace lógico entre los routers, pero por sí solo no cifra el tráfico. Por esa razón se combina con IPSec, para que el tráfico GRE que viaja entre las WAN de R1 y R2 quede protegido.
-
----
-
-## Objetivo del laboratorio
-
-El objetivo principal de este laboratorio es configurar y validar una VPN Site-to-Site punto a punto utilizando un túnel GRE protegido con IPSec IKEv1.
-
-Para cumplir esto se implementó:
-
-- Una topología con dos routers peers.
-- Un router ISP como red intermedia.
-- Una LAN en cada extremo.
-- Un túnel GRE entre R1 y R2.
-- Direccionamiento lógico para la interfaz Tunnel0.
-- Rutas estáticas hacia las redes remotas por medio del túnel GRE.
-- IKEv1 para la negociación de seguridad.
-- IPSec para proteger el tráfico GRE.
-- Crypto map aplicado en la interfaz WAN.
-- Pruebas de conectividad entre PC-A y PC-B.
-- Verificación del túnel, de IKEv1 y de IPSec mediante comandos show.
-
----
-
-## Conceptos utilizados
+## Concepts used
 
 ### VPN
 
-Una VPN, o red privada virtual, permite establecer comunicación segura entre dos puntos a través de una red que no necesariamente es confiable. En este laboratorio, la red intermedia está representada por el router ISP.
+A VPN, or virtual private network, allows establishing secure communication between two points through a network that is not necessarily reliable. In this lab, the intermediate network is represented by the ISP router.
 
-La VPN permite que la LAN A y la LAN B se comuniquen como si estuvieran conectadas de forma privada, aunque el tráfico atraviese una red intermedia.
+The VPN allows LAN A and LAN B to communicate as if they were connected privately, even though the traffic traverses an intermediate network.
 
-### VPN Site-to-Site
+### Site-to-Site VPN
 
-Una VPN Site-to-Site conecta redes completas entre sí. En este caso, no se conecta un solo cliente remoto, sino dos redes LAN completas:
+A Site-to-Site VPN connects entire networks together. In this case, it is not connecting a single remote client, but two complete LANs:
 
 ```text
-LAN A detrás de R1
-LAN B detrás de R2
+LAN A behind R1
+LAN B behind R2
 ```
 
-Esto simula un escenario donde dos sucursales de una empresa necesitan comunicarse de forma segura.
+This simulates a scenario where two branches of a company need to communicate securely.
 
 ### GRE
 
-GRE significa Generic Routing Encapsulation. Es un protocolo que permite crear un túnel lógico entre dos routers.
+GRE means Generic Routing Encapsulation. It is a protocol that allows creating a logical tunnel between two routers.
 
-En esta práctica, GRE se usa para crear la interfaz `Tunnel0` entre R1 y R2:
+In this environment, GRE is used to create the interface `Tunnel0` between R1 and R2:
 
 ```text
 R1 Tunnel0: 172.16.84.1/30
 R2 Tunnel0: 172.16.84.2/30
 ```
 
-GRE permite transportar tráfico entre redes remotas usando una ruta hacia el túnel. Sin embargo, GRE no cifra el tráfico. Por eso se protege con IPSec.
+GRE allows transporting traffic between remote networks using a route to the tunnel. However, GRE does not encrypt the traffic. That is why it is protected by IPSec.
 
 ### IPSec
 
-IPSec es el conjunto de protocolos encargado de proteger el tráfico IP mediante cifrado, autenticación e integridad.
+IPSec is the set of protocols responsible for protecting IP traffic through encryption, authentication, and integrity.
 
-En esta práctica, IPSec no protege directamente una ACL entre LAN A y LAN B. En este caso, IPSec protege el tráfico GRE entre las IP WAN de los routers:
+In this environment, IPSec does not directly protect an ACL between LAN A and LAN B. In this case, IPSec protects the GRE traffic between the WAN IPs of the routers:
 
 ```text
 R1 WAN: 20.25.8.46
 R2 WAN: 20.25.8.50
 ```
 
-Esto significa que el tráfico de las LANs viaja dentro de GRE, y GRE viaja protegido por IPSec.
+This means that the traffic from the LANs travels inside GRE, and GRE travels protected by IPSec.
 
 ### IKEv1
 
-IKEv1 se encarga de negociar los parámetros de seguridad entre R1 y R2 antes de que IPSec pueda proteger el tráfico.
+IKEv1 is responsible for negotiating the security parameters between R1 and R2 before IPSec can protect the traffic.
 
-En esta práctica se utilizó:
+In this environment, the following was used:
 
-- AES 256 para cifrado.
-- SHA para integridad.
-- Autenticación por clave precompartida.
-- Diffie-Hellman grupo 14.
-- Lifetime de 86400 segundos.
+- AES 256 for encryption.
+- SHA for integrity.
+- Pre-shared key authentication.
+- Diffie-Hellman group 14.
+- Lifetime of 86400 seconds.
 
-Cuando la negociación funciona correctamente, el estado esperado es:
+A successful negotiation produces this state.
 
 ```text
 QM_IDLE ACTIVE
 ```
 
----
-
-## Comparación con los modos anteriores
-
-Antes de esta práctica se realizaron dos diseños: **Policy-Based** y **Route-Based**. Esta tercera práctica utiliza **GRE + IPSec**, por lo que es importante diferenciar los tres modelos.
+## How the three tunnel designs differ
 
 ### VPN Policy-Based
 
-En la VPN Policy-Based, el tráfico protegido se selecciona directamente con una ACL entre las LANs. Esa ACL se amarra a un crypto map, y el crypto map se aplica en la interfaz WAN.
+In the Policy-Based VPN, the protected traffic is selected directly with an ACL between the LANs. That ACL is tied to a crypto map, and the crypto map is applied on the WAN interface.
 
 ```text
-Policy-Based = ACL entre LANs + Crypto Map
+Policy-Based = inter-LAN ACL + Crypto Map
 ```
 
-En ese modo no se usa `Tunnel0`. El tráfico se cifra si coincide con la ACL de tráfico interesante.
+In this mode, `Tunnel0` is not used. The traffic is encrypted if it matches the interesting traffic ACL.
 
 ### VPN Route-Based
 
-En la VPN Route-Based se crea una interfaz virtual tipo VTI. IPSec se aplica directamente al túnel mediante un IPSec profile, y las rutas estáticas mandan el tráfico hacia la red remota por esa interfaz.
+In the Route-Based VPN, a virtual interface type VTI is created. IPSec is applied directly to the tunnel through an IPSec profile, and static routes send the traffic toward the remote network through that interface.
 
 ```text
-Route-Based = Tunnel0 VTI + IPSec Profile + Rutas
+Route-Based = Tunnel0 VTI + IPSec Profile + routes
 ```
 
-En ese modo no se usa GRE. El túnel ya es IPSec directamente.
+In this mode, GRE is not used. The tunnel is already IPSec directly.
 
-### VPN con Túnel GRE
+### VPN with GRE Tunnel
 
-En esta práctica se usa una interfaz `Tunnel0`, pero el túnel es GRE. El tráfico entra al túnel mediante rutas, y luego IPSec protege ese tráfico GRE entre las WAN.
+In this environment, a `Tunnel0` interface is used, but the tunnel is GRE. The traffic enters the tunnel through routes, and then IPSec protects that GRE traffic between the WANs.
 
 ```text
-Tunnel GRE = Tunnel0 GRE + Rutas + Crypto Map protegiendo GRE
+Tunnel GRE = Tunnel0 GRE + routes + Crypto Map protecting GRE
 ```
 
-La diferencia principal es que aquí GRE crea el túnel, e IPSec cifra el tráfico GRE. En la salida de `show crypto ipsec sa`, el tráfico protegido aparece como protocolo `47`, que corresponde a GRE.
+The main difference is that here GRE creates the tunnel, and IPSec encrypts the GRE traffic. In the output of `show crypto ipsec sa`, the protected traffic appears as protocol `47`, which corresponds to GRE.
 
----
+## IP addressing
 
-## Direccionamiento IP
-
-| Dispositivo | Interfaz | Dirección IP | Función |
+| Device | Interface | IP address | Function |
 |---|---|---|---|
-| PC-A | e0 | 192.168.45.10/24 | Host de la LAN A |
-| R1 | Gi0/1 | 192.168.45.1/24 | Gateway de la LAN A |
-| R1 | Gi0/0 | 20.25.8.46/30 | WAN hacia ISP |
-| R1 | Tunnel0 | 172.16.84.1/30 | Extremo local del túnel GRE |
-| ISP | Gi0/0 | 20.25.8.45/30 | Enlace hacia R1 |
-| ISP | Gi0/1 | 20.25.8.49/30 | Enlace hacia R2 |
-| R2 | Gi0/0 | 20.25.8.50/30 | WAN hacia ISP |
-| R2 | Gi0/1 | 192.168.84.1/24 | Gateway de la LAN B |
-| R2 | Tunnel0 | 172.16.84.2/30 | Extremo remoto del túnel GRE |
-| PC-B | e0 | 192.168.84.10/24 | Host de la LAN B |
+| PC-A | e0 | 192.168.45.10/24 | LAN A Host |
+| R1 | Gi0/1 | 192.168.45.1/24 | LAN A Gateway |
+| R1 | Gi0/0 | 20.25.8.46/30 | WAN towards ISP |
+| R1 | Tunnel0 | 172.16.84.1/30 | Local end of the GRE tunnel |
+| ISP | Gi0/0 | 20.25.8.45/30 | Link towards R1 |
+| ISP | Gi0/1 | 20.25.8.49/30 | Link towards R2 |
+| R2 | Gi0/0 | 20.25.8.50/30 | WAN towards ISP |
+| R2 | Gi0/1 | 192.168.84.1/24 | LAN B Gateway |
+| R2 | Tunnel0 | 172.16.84.2/30 | Remote end of the GRE tunnel |
+| PC-B | e0 | 192.168.84.10/24 | LAN B Host |
 
-La red `172.16.84.0/30` se utiliza únicamente para el túnel GRE. No pertenece a la LAN A, no pertenece a la LAN B y tampoco pertenece a la red del ISP. Su función es permitir que R1 y R2 tengan un enlace lógico punto a punto.
+The network `172.16.84.0/30` is used exclusively for the GRE tunnel. It does not belong to LAN A, does not belong to LAN B, and also does not belong to the ISP network. Its function is to allow R1 and R2 to have a logical point-to-point link.
 
----
+## VLANs
 
-## VLANs utilizadas
+Although the VPN is configured on the routers, the switches keep the local networks separated through VLANs.
 
-Aunque la VPN se configura en los routers, los switches mantienen separadas las redes locales mediante VLANs.
-
-| Switch | VLAN | Nombre | Uso |
+| Switch | VLAN | Name | Uso |
 |---|---:|---|---|
-| SW1 | 10 | LAN_A | Segmento local del sitio A |
-| SW2 | 20 | LAN_B | Segmento local del sitio B |
+| SW1 | 10 | LAN_A | Local segment of site A |
+| SW2 | 20 | LAN_B | Local segment of site B |
 
-SW1 conecta la PC-A con R1 en la VLAN 10. SW2 conecta la PC-B con R2 en la VLAN 20.
+SW1 connects the PC-A to R1 on VLAN 10. SW2 connects the PC-B to R2 on VLAN 20.
 
----
+## Parameters
 
-## Parámetros usados
-
-| Parámetro | Valor usado | Descripción |
+| Parameter | Value Used | Description |
 |---|---|---|
-| Tipo de VPN | IPSec Site-to-Site | VPN entre dos sitios remotos |
-| Diseño | GRE + IPSec | GRE crea el túnel e IPSec lo protege |
-| Versión IKE | IKEv1 | Negociación ISAKMP clásica |
-| Autenticación | Pre-Shared Key | Ambos peers usan la misma clave |
-| Clave | ITLA20250845 | Clave compartida entre R1 y R2 |
-| Cifrado IKE | AES-256 | Cifrado para la negociación IKEv1 |
-| Hash | SHA | Integridad de la fase IKE |
-| Diffie-Hellman | Grupo 14 | Intercambio seguro de llaves |
-| Lifetime | 86400 segundos | Tiempo de vida de la política ISAKMP |
-| Túnel | GRE | Túnel lógico entre R1 y R2 |
-| Red GRE | 172.16.84.0/30 | Red lógica del túnel |
-| Transform-set | TS-IKEV1-GRE | Conjunto de transformaciones IPSec |
-| IPSec | ESP-AES 256 / ESP-SHA-HMAC | Cifrado e integridad del tráfico protegido |
-| Modo IPSec | Transport | Protege el tráfico GRE entre las WAN |
-| ACL | 120 | Identifica el tráfico GRE protegido |
-| Crypto map | MAP-IKEV1-GRE | Aplica IPSec sobre la interfaz WAN |
+| Type of VPN | IPSec Site-to-Site | VPN between two remote sites |
+| Design | GRE + IPSec | GRE creates the tunnel and IPSec protects it |
+| IKE Version | IKEv1 | Classic ISAKMP negotiation |
+| Authentication | Pre-Shared Key | Both peers use the same key |
+| Key | `<LAB_KEY>` | Shared key between R1 and R2 |
+| IKE Encryption | AES-256 | Encryption for the IKEv1 negotiation |
+| Hash | SHA | IKE Phase Integrity |
+| Diffie-Hellman | Group 14 | Secure Key Exchange |
+| Lifetime | 86400 seconds | Lifetime of the ISAKMP policy |
+| Tunnel | GRE | Logical tunnel between R1 and R2 |
+| GRE Network | 172.16.84.0/30 | Logical network of the tunnel |
+| Transform-set | TS-IKEV1-GRE | Set of IPSec transformations |
+| IPSec | ESP-AES 256 / ESP-SHA-HMAC | Encryption and integrity of protected traffic |
+| IPSec Mode | Transport | Protects the GRE traffic between the WANs |
+| ACL | 120 | Identifies the protected GRE traffic |
+| Crypto map | MAP-IKEV1-GRE | Applies IPSec over the WAN interface |
 
----
+## Traffic protected by IPSec
 
-## Tráfico protegido por IPSec
+In this environment, IPSec protects the GRE traffic between the WAN interfaces of the routers.
 
-En esta práctica, IPSec protege el tráfico GRE entre las interfaces WAN de los routers.
-
-| Router | ACL | Tráfico protegido |
+| Router | ACL | Protected traffic |
 |---|---:|---|
 | R1 | 120 | permit gre host 20.25.8.46 host 20.25.8.50 |
 | R2 | 120 | permit gre host 20.25.8.50 host 20.25.8.46 |
 
-Esto es diferente a la VPN Policy-Based. En la VPN Policy-Based la ACL protegía directamente el tráfico entre LAN A y LAN B. En esta VPN, la ACL protege GRE entre las WAN. Dentro de ese GRE viaja el tráfico real de las LANs.
+This is different from the Policy-Based VPN. In the Policy-Based VPN, the ACL directly protected the traffic between LAN A and LAN B. In this VPN, the ACL protects GRE between the WANs. Within that GRE travels the actual traffic of the LANs.
 
----
+## Configuration
 
-## Estructura del repositorio
+### Basic configuration of R1
 
-```text
-VPN-IKEv1-Tunnel-GRE/
-├── docs/
-│   └── Documentacion Tecnica Profesional.pdf
-├── images/
-│   ├── MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png
-│   ├── MichaelRobles_2025-0845_02-R2-Show-IP-Interface-Brief_P3.png
-│   ├── MichaelRobles_2025-0845_03-R2-Show-Interface-Tunnel0_P3.png
-│   ├── MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png
-│   ├── MichaelRobles_2025-0845_05-R1-Show-Crypto-ISAKMP-SA_P3.png
-│   ├── MichaelRobles_2025-0845_06-R2-Show-Crypto-IPSec-SA_P3.png
-│   ├── MichaelRobles_2025-0845_07-R1-Show-Crypto-IPSec-SA_P3.png
-│   ├── MichaelRobles_2025-0845_08-PC-A-Ping-PC-B_P3.png
-│   └── MichaelRobles_2025-0845_09-PC-B-Ping-PC-A_P3.png
-├── scripts/
-│   ├── R1-IKEv1-GRE-Tunnel.cfg
-│   ├── R2-IKEv1-GRE-Tunnel.cfg
-│   ├── ISP.cfg
-│   ├── SW1.cfg
-│   ├── SW2.cfg
-│   ├── PC-A.cfg
-│   ├── PC-B.cfg
-└── README.md
-```
-
----
-
-## Tutorial de configuración
-
-Esta sección explica cómo se configuró el laboratorio y qué función cumple cada bloque principal.
-
-### 1. Configuración básica de R1
-
-Primero se configuró el nombre del router y se desactivó la búsqueda DNS automática:
+First, the router's name was configured and automatic DNS lookup was disabled:
 
 ```cisco
 hostname R1-IKEv1-GRE-Tunnel
 no ip domain-lookup
 ```
 
-El comando `hostname` permite identificar el router dentro del laboratorio. El comando `no ip domain-lookup` evita que el router intente resolver como dominio un comando escrito de forma incorrecta.
+The `hostname` command identifies the router within the lab. The command `no ip domain-lookup` prevents the router from attempting to resolve a command written incorrectly as a domain.
 
----
+### Configuration of the WAN interface of R1
 
-### 2. Configuración de la interfaz WAN de R1
-
-La interfaz WAN de R1 conecta hacia el ISP:
+The WAN interface of R1 connects to the ISP:
 
 ```cisco
 interface GigabitEthernet0/0
- description WAN-HACIA-ISP-G0/0
+ description WAN-TO-ISP-G0/0
  ip address 20.25.8.46 255.255.255.252
  no shutdown
 ```
 
-Esta interfaz usa la IP `20.25.8.46/30`. Esa dirección es importante porque funciona como origen real del túnel GRE y como endpoint local para IPSec.
+This interface uses the IP `20.25.8.46/30`. That address is important because it functions as the real source of the GRE tunnel and as the local endpoint for IPSec.
 
----
+### Configuration of the LAN interface of R1
 
-### 3. Configuración de la interfaz LAN de R1
-
-La interfaz LAN de R1 conecta hacia SW1 y funciona como gateway de PC-A:
+The LAN interface of R1 connects to SW1 and functions as the gateway of PC-A:
 
 ```cisco
 interface GigabitEthernet0/1
- description LAN-A-HACIA-SW1-G0/0
+ description LAN-A-TO-SW1-G0/0
  ip address 192.168.45.1 255.255.255.0
  no shutdown
 ```
 
-PC-A usa `192.168.45.1` como puerta de enlace para comunicarse con la LAN B.
+PC-A uses `192.168.45.1` as the gateway to communicate with LAN B.
 
----
+### Default route to the ISP
 
-### 4. Ruta por defecto hacia el ISP
-
-R1 necesita una ruta por defecto para poder alcanzar la WAN de R2 a través del ISP:
+R1 needs a default route to reach the WAN of R2 through the ISP:
 
 ```cisco
 ip route 0.0.0.0 0.0.0.0 20.25.8.45
 ```
 
-Sin esta ruta, R1 no tendría forma de llegar a `20.25.8.50`, que es la IP WAN de R2.
+Without this route, R1 would not have a way to reach `20.25.8.50`, which is the WAN IP of R2.
 
----
+#### Set the two physical interfaces on R1
 
-### 5. Configuración del túnel GRE en R1
+Configure `20.25.8.46/30` and `192.168.45.1/24`. The route via `20.25.8.45` lets R1 reach the public address of R2 before GRE is active.
 
-El túnel GRE se configuró en la interfaz `Tunnel0`:
+![Set the two physical interfaces on R1](images/steps/set-the-two-physical-interfaces-on-r1.png)
+
+### Configuration of the GRE tunnel on R1
+
+The GRE tunnel was configured on the interface `Tunnel0`:
 
 ```cisco
 interface Tunnel0
- description TUNEL-GRE-HACIA-R2
+ description GRE-TUNNEL-TO-R2
  ip address 172.16.84.1 255.255.255.252
  tunnel source GigabitEthernet0/0
  tunnel destination 20.25.8.50
@@ -396,31 +238,33 @@ interface Tunnel0
  no shutdown
 ```
 
-La IP `172.16.84.1/30` identifica a R1 dentro del túnel GRE.
+The IP `172.16.84.1/30` identifies R1 within the GRE tunnel.
 
-El comando `tunnel source GigabitEthernet0/0` indica que el túnel sale por la WAN de R1.
+The command `tunnel source GigabitEthernet0/0` indicates that the tunnel exits through the WAN of R1.
 
-El comando `tunnel destination 20.25.8.50` indica que el túnel termina en la WAN de R2.
+The command `tunnel destination 20.25.8.50` indicates that the tunnel terminates in the WAN of R2.
 
-El comando `tunnel mode gre ip` especifica que el túnel será GRE sobre IPv4.
+The command `tunnel mode gre ip` specifies that the tunnel will be GRE over IPv4.
 
----
+### Route to LAN B via the GRE tunnel
 
-### 6. Ruta hacia la LAN B por el túnel GRE
-
-Para que R1 pueda llegar a la LAN B, se configuró una ruta estática hacia el extremo remoto del túnel:
+To allow R1 to reach LAN B, a static route was configured toward the remote end of the tunnel:
 
 ```cisco
 ip route 192.168.84.0 255.255.255.0 172.16.84.2
 ```
 
-Esta ruta indica que todo el tráfico destinado a `192.168.84.0/24` debe enviarse hacia `172.16.84.2`, que es el Tunnel0 de R2.
+This route indicates that all traffic destined for `192.168.84.0/24` must be sent to `172.16.84.2`, which is the Tunnel0 of R2.
 
----
+#### Route the remote LAN through GRE
 
-### 7. Configuración de IKEv1
+Set `172.16.84.1/30` and `tunnel destination 20.25.8.50`. The route for `192.168.84.0/24` uses `172.16.84.2` as the next hop.
 
-En R1 se configuró una política IKEv1:
+![Route the remote LAN through GRE](images/steps/route-the-remote-lan-through-gre.png)
+
+### IKEv1 Configuration
+
+An IKEv1 policy was configured on R1:
 
 ```cisco
 crypto isakmp policy 10
@@ -431,252 +275,320 @@ crypto isakmp policy 10
  lifetime 86400
 ```
 
-Este bloque define los parámetros de seguridad usados para la negociación:
+This block defines the security parameters used for the negotiation:
 
-- `encr aes 256`: usa AES de 256 bits para cifrado.
-- `hash sha`: usa SHA para integridad.
-- `authentication pre-share`: usa clave precompartida.
-- `group 14`: usa Diffie-Hellman grupo 14.
-- `lifetime 86400`: define el tiempo de vida de la negociación.
+- `encr aes 256`: uses AES 256-bit for encryption.
+- `hash sha`: uses SHA for integrity.
+- `authentication pre-share`: uses pre-shared key.
+- `group 14`: uses Diffie-Hellman group 14.
+- `lifetime 86400`: defines the lifetime of the negotiation.
 
----
+#### Set IKEv1 policy 10
 
-### 8. Clave precompartida
+R1 uses `encr aes 256`, `hash sha`, pre-shared authentication and group `14`. Both peers use a lifetime of `86400` seconds.
 
-La clave precompartida se configuró apuntando hacia la WAN de R2:
+![Set IKEv1 policy 10](images/steps/set-ikev1-policy-10.png)
+
+### Pre-shared key
+
+The pre-shared key was configured pointing toward the WAN of R2:
 
 ```cisco
-crypto isakmp key ITLA20250845 address 20.25.8.50
+crypto isakmp key <LAB_KEY> address 20.25.8.50
 ```
 
-La misma clave debe existir en R2 apuntando hacia la WAN de R1. Si la clave no coincide, IKEv1 no levanta correctamente.
+The same key must exist on R2 pointing toward the WAN of R1. If the key does not match, IKEv1 does not establish correctly.
 
----
+### Transform-set IPSec
 
-### 9. Transform-set IPSec
-
-El transform-set define cómo IPSec protegerá el tráfico:
+The transform-set defines how IPSec will protect the traffic:
 
 ```cisco
 crypto ipsec transform-set TS-IKEV1-GRE esp-aes 256 esp-sha-hmac
  mode transport
 ```
 
-Se usa `mode transport` porque IPSec está protegiendo tráfico GRE entre dos endpoints WAN. GRE ya encapsula el tráfico de las LANs, e IPSec protege ese paquete GRE.
+We use `mode transport` because IPSec is protecting GRE traffic between two WAN endpoints. GRE already encapsulates LAN traffic, and IPSec protects that GRE packet.
 
----
+### ACL to protect GRE
 
-### 10. ACL para proteger GRE
-
-La ACL 120 identifica el tráfico GRE que debe ser protegido por IPSec:
+ACL 120 identifies the GRE traffic that must be protected by IPSec:
 
 ```cisco
 access-list 120 remark PROTEGER_TRAFICO_GRE_ENTRE_R1_Y_R2
 access-list 120 permit gre host 20.25.8.46 host 20.25.8.50
 ```
 
-Esta ACL no selecciona directamente `192.168.45.0/24` hacia `192.168.84.0/24`. En esta práctica, la ACL selecciona GRE entre `20.25.8.46` y `20.25.8.50`.
+This ACL does not directly select `192.168.45.0/24` towards `192.168.84.0/24`. In this environment, the ACL selects GRE between `20.25.8.46` and `20.25.8.50`.
 
----
+#### Match GRE between the WAN endpoints
 
-### 11. Crypto map para proteger GRE
+The transform set uses `mode transport`. ACL `120` matches GRE packets from `20.25.8.46` to `20.25.8.50`.
 
-El crypto map une el peer remoto, el transform-set y la ACL 120:
+![Match GRE between the WAN endpoints](images/steps/match-gre-between-the-wan-endpoints.png)
+
+### Crypto map to protect GRE
+
+The crypto map binds the remote peer, the transform-set, and ACL 120:
 
 ```cisco
 crypto map MAP-IKEV1-GRE 10 ipsec-isakmp
- description IPSEC-PROTEGIENDO-GRE-HACIA-R2
+ description IPSEC-PROTECTING-GRE-TO-R2
  set peer 20.25.8.50
  set transform-set TS-IKEV1-GRE
  match address 120
 ```
 
-Este crypto map indica que el tráfico GRE identificado por la ACL 120 será protegido con IPSec hacia el peer `20.25.8.50`.
+This crypto map indicates that the GRE traffic identified by ACL 120 will be protected with IPSec towards the peer `20.25.8.50`.
 
----
+### Application of crypto map on the WAN
 
-### 12. Aplicación del crypto map en la WAN
-
-Finalmente, el crypto map se aplicó en la interfaz WAN:
+Finally, the crypto map was applied on the WAN interface:
 
 ```cisco
 interface GigabitEthernet0/0
  crypto map MAP-IKEV1-GRE
 ```
 
-Esto es obligatorio porque el tráfico GRE sale por la interfaz WAN de R1. Si el crypto map no se aplica en la WAN, IPSec no protege el túnel.
+This is mandatory because GRE traffic exits through the WAN interface of R1. If the crypto map is not applied on the WAN, IPSec does not protect the tunnel.
 
----
+#### Attach the crypto map to R1
 
-## Explicación de los scripts
+Under `MAP-IKEV1-GRE`, select the peer and transform set, then reference ACL `120`. Apply the map to `GigabitEthernet0/0` and save.
+
+![Attach the crypto map to R1](images/steps/attach-the-crypto-map-to-r1.png)
+
+## Device configuration files
 
 ### R1-IKEv1-GRE-Tunnel.cfg
 
-Este script configura a R1 como peer principal de la VPN GRE sobre IPSec.
+This script configures R1 as the primary peer of the GRE over IPSec VPN.
 
-En R1 se configura:
+On R1, the following is configured:
 
-- Interfaz WAN hacia el ISP.
-- Interfaz LAN hacia SW1.
-- Ruta por defecto hacia el ISP.
-- Interfaz `Tunnel0` en modo GRE.
-- Ruta hacia la LAN B por el túnel GRE.
-- Política IKEv1.
-- Clave precompartida hacia R2.
-- Transform-set IPSec en modo transport.
-- ACL 120 para proteger tráfico GRE.
-- Crypto map aplicado en la WAN.
+- WAN interface towards the ISP.
+- LAN interface towards SW1.
+- Default route towards the ISP.
+- Interface `Tunnel0` in GRE mode.
+- Route towards LAN B through the GRE tunnel.
+- IKEv1 policy.
+- Pre-shared key towards R2.
+- IPSec transform-set in transport mode.
+- ACL 120 to protect GRE traffic.
+- Crypto map applied on the WAN.
 
 ### R2-IKEv1-GRE-Tunnel.cfg
 
-Este script configura a R2 como el segundo peer de la VPN.
+This script configures R2 as the second peer of the VPN.
 
-En R2 se usa la misma lógica que en R1, pero en sentido contrario. R2 usa `172.16.84.2/30` en Tunnel0, apunta su túnel hacia `20.25.8.46` y enruta la LAN A por `172.16.84.1`.
+In R2, the same logic used in R1 is applied, but in the opposite direction. R2 uses `172.16.84.2/30` on Tunnel0, points its tunnel towards `20.25.8.46`, and routes LAN A through `172.16.84.1`.
+
+#### Reverse the tunnel endpoints on R2
+
+Assign `172.16.84.2` to the GRE interface and set `20.25.8.46` as the tunnel destination. Reach LAN A through `172.16.84.1`.
+
+![Reverse the tunnel endpoints on R2](images/steps/reverse-the-tunnel-endpoints-on-r2.png)
+
+#### Configure the other end on R2
+
+R2 uses `20.25.8.50` on its WAN and `192.168.84.1` on its LAN. Its default next hop is `20.25.8.49`.
+
+![Configure the other end on R2](images/steps/configure-the-other-end-on-r2.png)
+
+#### Reverse the GRE selector on R2
+
+ACL `120` now selects traffic from `20.25.8.50` to `20.25.8.46`. The crypto map on R2 uses the public IP of R1 as the peer.
+
+![Reverse the GRE selector on R2](images/steps/reverse-the-gre-selector-on-r2.png)
 
 ### ISP.cfg
 
-El ISP solo tiene direccionamiento en sus interfaces:
+The ISP only has addressing on its interfaces:
 
 ```text
-20.25.8.45/30 hacia R1
-20.25.8.49/30 hacia R2
+20.25.8.45/30 to R1
+20.25.8.49/30 to R2
 ```
 
-No tiene configuración IKEv1, IPSec ni GRE. Su función es simular la red intermedia.
+No has configured IKEv1, IPSec, or GRE. Its function is to simulate the intermediate network.
 
-### SW1.cfg y SW2.cfg
+#### Activate the ISP transit links
 
-SW1 contiene la VLAN 10 para la LAN A. SW2 contiene la VLAN 20 para la LAN B. Ambos switches trabajan como switches de acceso.
+The two `/30` links terminate on `20.25.8.45` and `20.25.8.49`. Use `no shutdown` on each interface.
 
-### PC-A.cfg y PC-B.cfg
+![Activate the ISP transit links](images/steps/activate-the-isp-transit-links.png)
 
-PC-A utiliza la IP `192.168.45.10/24` con gateway `192.168.45.1`.
+### SW1.cfg and SW2.cfg
 
-PC-B utiliza la IP `192.168.84.10/24` con gateway `192.168.84.1`.
+SW1 contains VLAN 10 for LAN A. SW2 contains VLAN 20 for LAN B. Both switches operate as access switches.
 
-Estas PCs se usan para validar la comunicación entre ambas LANs.
+#### Assign VLAN 10 to SW1
 
----
+Put the router and workstation interfaces in `LAN_A`. Enable PortFast on the port facing PC-A.
 
-## Funcionamiento técnico
+![Assign VLAN 10 to SW1](images/steps/assign-vlan-10-to-sw1.png)
 
-El funcionamiento general es el siguiente:
+#### Assign VLAN 20 to SW2
 
-1. PC-A intenta comunicarse con PC-B.
-2. El tráfico llega a R1.
-3. R1 revisa su tabla de rutas.
-4. R1 encuentra que la LAN B `192.168.84.0/24` se alcanza por `172.16.84.2`.
-5. El tráfico entra al túnel GRE.
-6. GRE encapsula el tráfico original.
-7. IPSec identifica el tráfico GRE entre `20.25.8.46` y `20.25.8.50`.
-8. IKEv1 negocia la seguridad entre R1 y R2.
-9. IPSec cifra el tráfico GRE.
-10. El tráfico viaja protegido a través del ISP.
-11. R2 recibe el tráfico, lo descifra, lo desencapsula y lo entrega a PC-B.
-12. La respuesta de PC-B vuelve por el mismo proceso en sentido contrario.
+On SW2, set both access ports to VLAN `20`. The descriptions distinguish the R2 link from the PC-B link.
 
----
+![Assign VLAN 20 to SW2](images/steps/assign-vlan-20-to-sw2.png)
 
-## Evidencias
+### PC-A.cfg and PC-B.cfg
 
-### Topología general
+PC-A uses the IP `192.168.45.10/24` with gateway `192.168.45.1`.
 
-![Topología general](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
+PC-B uses the IP `192.168.84.10/24` with gateway `192.168.84.1`.
 
-La topología muestra los dos peers VPN, el router ISP y una LAN en cada extremo.
+These PCs are used to validate communication between both LANs.
 
-### Interfaces de R2
+## Packet flow
+
+The general operation is as follows:
+
+1. PC-A attempts to communicate with PC-B.
+2. The traffic arrives at R1.
+3. R1 checks its routing table.
+4. R1 finds that LAN B `192.168.84.0/24` is reachable via `172.16.84.2`.
+5. The traffic enters the GRE tunnel.
+6. GRE encapsulates the original traffic.
+7. IPSec identifies the GRE traffic between `20.25.8.46` and `20.25.8.50`.
+8. IKEv1 negotiates security between R1 and R2.
+9. IPSec encrypts the GRE traffic.
+10. The traffic travels protected through the ISP.
+11. R2 receives the traffic, decrypts it, decapsulates it, and delivers it to PC-B.
+12. The response from PC-B returns through the same process in the reverse direction.
+
+## Connectivity tests
+
+### R2 Interfaces
 
 ![R2 show ip interface brief](images/MichaelRobles_2025-0845_02-R2-Show-IP-Interface-Brief_P3.png)
 
-Se observa que R2 tiene activas la interfaz WAN `20.25.8.50`, la interfaz LAN `192.168.84.1` y la interfaz `Tunnel0` con la IP `172.16.84.2`.
+R2 has the WAN interface `20.25.8.50` active, the LAN interface `192.168.84.1`, and the interface `Tunnel0` with the IP `172.16.84.2`.
 
-### Tunnel0 en R2
+#### Recognize a lookup at the privileged prompt
+
+After the interface summary, IOS interprets `interface` as a hostname at the `#` prompt. Use `show interface tunnel0` to inspect the tunnel in this mode.
+
+![Recognize a lookup at the privileged prompt](images/steps/recognize-a-lookup-at-the-privileged-prompt.png)
+
+### Tunnel0 on R2
 
 ![R2 show interface tunnel0](images/MichaelRobles_2025-0845_03-R2-Show-Interface-Tunnel0_P3.png)
 
-Esta evidencia confirma que `Tunnel0` está en estado `up/up`, usando GRE/IP como protocolo de túnel. También se observa que el origen del túnel es `20.25.8.50` y el destino es `20.25.8.46`.
+The output confirms that `Tunnel0` is in the state `up/up`, using GRE/IP as the tunnel protocol. The tunnel source is `20.25.8.50` and the destination is `20.25.8.46`.
 
-### Ping del túnel y ruta hacia LAN B
+### Ping of the tunnel and route to LAN B
 
-![R1 ping tunnel y ruta](images/MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png)
+![R1 ping tunnel and route](images/MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png)
 
-La prueba de ping hacia `172.16.84.2` confirma conectividad entre los extremos del túnel GRE. La ruta hacia `192.168.84.0/24` muestra que R1 envía el tráfico de la LAN B por el túnel.
+The ping test to `172.16.84.2` confirms connectivity between the ends of the GRE tunnel. The route to `192.168.84.0/24` shows that R1 sends LAN B traffic through the tunnel.
 
-### IKEv1 levantado
+The first ICMP echo timed out and the next four succeeded. IOS reports `80 percent (4/5)`. The route to `192.168.84.0/24` points to `172.16.84.2` through GRE.
+
+### IKEv1 established
 
 ![R1 show crypto isakmp sa](images/MichaelRobles_2025-0845_05-R1-Show-Crypto-ISAKMP-SA_P3.png)
 
-El estado `QM_IDLE ACTIVE` confirma que IKEv1 negoció correctamente entre R1 y R2.
+The state `QM_IDLE ACTIVE` confirms that IKEv1 negotiated correctly between R1 and R2.
 
-### IPSec en R2
+#### Compare the IKE entries on R2
+
+`show crypto isakmp sa` lists connection IDs `1002` and `1001`. Both entries show `QM_IDLE` and `ACTIVE`.
+
+![Compare the IKE entries on R2](images/steps/compare-the-ike-entries-on-r2.png)
+
+### IPSec on R2
 
 ![R2 show crypto ipsec sa](images/MichaelRobles_2025-0845_06-R2-Show-Crypto-IPSec-SA_P3.png)
 
-En R2 se observan contadores de IPSec activos. También se evidencia que el tráfico protegido utiliza protocolo `47`, correspondiente a GRE.
+On R2, active IPSec counters are observed. It is also evident that the protected traffic uses protocol `47`, corresponding to GRE.
 
-### IPSec en R1
+### IPSec on R1
 
 ![R1 show crypto ipsec sa](images/MichaelRobles_2025-0845_07-R1-Show-Crypto-IPSec-SA_P3.png)
 
-En R1 también se observan contadores de encapsulación, cifrado, desencapsulación y descifrado. Esto confirma que IPSec está protegiendo el tráfico GRE.
+On R1, encapsulation, encryption, decapsulation, and decryption counters are also observed. This confirms that IPSec is protecting the GRE traffic.
 
-### Ping PC-A hacia PC-B
+#### Correct two pasted output lines
+
+IOS rejects text copied from the selector columns and marks the error with `^`. Enter the command `show crypto ipsec sa` to retrieve the counters again.
+
+![Correct two pasted output lines](images/steps/correct-two-pasted-output-lines.png)
+
+### Ping from PC-A to PC-B
+
+#### Diagnose the unreachable host on PC-A
+
+`ping 192.168.84.10` returns `not reachable`. Running `show ip` reveals that PC-A still has `0.0.0.0/0` and gateway `0.0.0.0`.
+
+![Diagnose the unreachable host on PC-A](images/steps/diagnose-the-unreachable-host-on-pc-a.png)
+
+#### Move PC-A back to its own subnet
+
+PC-A first receives the address meant for PC-B. Correct it with `ip 192.168.45.10/24 192.168.45.1`, then retry `ping 192.168.84.10`.
+
+![Move PC-A back to its own subnet](images/steps/move-pc-a-back-to-its-own-subnet.png)
 
 ![PC-A ping PC-B](images/MichaelRobles_2025-0845_08-PC-A-Ping-PC-B_P3.png)
 
-La prueba confirma conectividad desde la LAN A hacia la LAN B.
+The test confirms connectivity from LAN A to LAN B.
 
-### Ping PC-B hacia PC-A
+### Ping from PC-B to PC-A
+
+#### Give PC-B its LAN B address
+
+On PC-B, use `ip 192.168.84.10/24 192.168.84.1`. The reverse test targets `192.168.45.10` on LAN A.
+
+![Give PC-B its LAN B address](images/steps/give-pc-b-its-lan-b-address.png)
 
 ![PC-B ping PC-A](images/MichaelRobles_2025-0845_09-PC-B-Ping-PC-A_P3.png)
 
-La prueba confirma conectividad en sentido contrario, desde la LAN B hacia la LAN A.
+The test confirms connectivity in the opposite direction, from LAN B to LAN A.
 
----
+## Verification commands
 
-## Comandos de verificación
-
-### Verificación de interfaces
+### Interface verification
 
 ```cisco
 show ip interface brief
 show interface tunnel0
 ```
 
-### Verificación del túnel GRE
+### GRE tunnel verification
 
 ```cisco
 ping 172.16.84.2 source 172.16.84.1
 ping 172.16.84.1 source 172.16.84.2
 ```
 
-### Verificación de rutas
+### Route verification
 
 ```cisco
 show ip route 192.168.84.0
 show ip route 192.168.45.0
 ```
 
-### Verificación de IKEv1
+### IKEv1 verification
 
 ```cisco
 show crypto isakmp sa
 ```
 
-Resultado esperado:
+Negotiated state
 
 ```text
 QM_IDLE ACTIVE
 ```
 
-### Verificación de IPSec
+### IPSec verification
 
 ```cisco
 show crypto ipsec sa
 ```
 
-Contadores esperados:
+Traffic counters
 
 ```text
 #pkts encaps
@@ -685,53 +597,19 @@ Contadores esperados:
 #pkts decrypt
 ```
 
-También debe observarse el protocolo `47`, que representa GRE.
+The GRE protocol `47` should also be observed, which represents GRE.
 
-### Verificación de conectividad entre LANs
+### Verification of connectivity between LANs
 
 ```bash
 PC-A> ping 192.168.84.10
 PC-B> ping 192.168.45.10
 ```
 
----
+## Result
 
-## Resultado esperado
-
-El resultado esperado del laboratorio es que:
-
-- `Tunnel0` aparezca en estado `up/up`.
-- El ping entre `172.16.84.1` y `172.16.84.2` responda.
-- Las rutas hacia las LAN remotas apunten al túnel GRE.
-- `show crypto isakmp sa` muestre `QM_IDLE ACTIVE`.
-- `show crypto ipsec sa` muestre contadores mayores que cero.
-- El tráfico protegido aparezca como GRE, protocolo `47`.
-- PC-A pueda hacer ping a PC-B.
-- PC-B pueda hacer ping a PC-A.
+PC-A and PC-B received replies in both directions. The route selected `Tunnel0`, the peer reached `QM_IDLE` and the IPsec selectors matched GRE protocol `47`.
 
 ---
 
-## Documentación técnica profesional
-
-La documentación completa está disponible en el siguiente enlace interno del repositorio:
-
-[Ver documentación técnica profesional](docs/Documentacion%20Tecnica%20Profesional.pdf)
-
-También se encuentra directamente en la siguiente ubicación dentro del repositorio:
-
-```text
-docs/Documentacion Tecnica Profesional.pdf
-```
-
----
-
-## Conclusión
-
-La VPN IPSec IKEv1 Site-to-Site con túnel GRE fue configurada correctamente. R1 y R2 establecieron un túnel GRE usando las interfaces `Tunnel0`, y ese tráfico GRE fue protegido mediante IPSec con IKEv1.
-
-Las evidencias muestran que el túnel GRE quedó en estado `up/up`, que IKEv1 alcanzó el estado `QM_IDLE ACTIVE`, que IPSec cifró tráfico GRE y que PC-A y PC-B lograron comunicarse correctamente.
-
-Con esto se confirma que GRE creó el túnel lógico entre ambos sitios, mientras que IPSec aseguró la comunicación a través de la red intermedia representada por el ISP.
-
-
-</details>
+Michael Robles · [MIT License](LICENSE)
