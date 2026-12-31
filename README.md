@@ -4,6 +4,8 @@
 
 [Video](https://youtu.be/opI3pn_s4aI) · [Technical report (PDF)](docs/technical-report.en.pdf) · [Device configurations](scripts/)
 
+> The screenshots come from the original lab. Identifying details have been masked in this edition.The configuration files use placeholders for private fields. Use them as references.
+
 R1 and R2 route both LANs through a GRE tunnel in GNS3. The WAN access lists match GRE protocol `47` between the two public endpoints. IKEv1 negotiates the security associations and IPsec protects the encapsulated packets.
 
 ## GNS3 topology
@@ -12,7 +14,9 @@ R1 and R2 route both LANs through a GRE tunnel in GNS3. The WAN access lists mat
 PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 ```
 
-![General topology](images/MichaelRobles_2025-0845_01-Topologia-General-VPN-IKEv1-Tunnel-GRE_P3.png)
+![General topology](images/01-topologia-general-vpn-ikev1-tunnel-gre.png)
+
+The diagram identifies the LANs and the WANs connected by the ISP. To follow a packet, distinguish PC-B’s final address, the GRE route’s next hop and the WAN destination of the tunnel. R1’s configuration lists all three separately.
 
 ## Concepts used
 
@@ -24,7 +28,7 @@ The VPN allows LAN A and LAN B to communicate as if they were connected privatel
 
 ### Site-to-Site VPN
 
-A Site-to-Site VPN connects entire networks together. In this case, it is not connecting a single remote client, but two complete LANs:
+This site-to-site VPN connects the two lab networks.
 
 ```text
 LAN A behind R1
@@ -44,13 +48,13 @@ R1 Tunnel0: 172.16.84.1/30
 R2 Tunnel0: 172.16.84.2/30
 ```
 
-GRE allows transporting traffic between remote networks using a route to the tunnel. However, GRE does not encrypt the traffic. That is why it is protected by IPSec.
+GRE encapsulates the packets routed to the virtual interface. IPsec provides encryption.
 
 ### IPSec
 
 IPSec is the set of protocols responsible for protecting IP traffic through encryption, authentication, and integrity.
 
-In this environment, IPSec does not directly protect an ACL between LAN A and LAN B. In this case, IPSec protects the GRE traffic between the WAN IPs of the routers:
+The ACL selects the GRE packets that IPsec protects between the routers’ WAN addresses.
 
 ```text
 R1 WAN: 20.25.8.46
@@ -71,7 +75,7 @@ In this environment, the following was used:
 - Diffie-Hellman group 14.
 - Lifetime of 86400 seconds.
 
-A successful negotiation produces this state.
+The IKEv1 `state` and `status` columns show the negotiation state. Check the IPsec counters separately for evidence of protected traffic.
 
 ```text
 QM_IDLE ACTIVE
@@ -81,7 +85,7 @@ QM_IDLE ACTIVE
 
 ### VPN Policy-Based
 
-In the Policy-Based VPN, the protected traffic is selected directly with an ACL between the LANs. That ACL is tied to a crypto map, and the crypto map is applied on the WAN interface.
+In the policy-based VPN, an ACL selects traffic between the LANs. The crypto map on the WAN references that ACL.
 
 ```text
 Policy-Based = inter-LAN ACL + Crypto Map
@@ -91,17 +95,17 @@ In this mode, `Tunnel0` is not used. The traffic is encrypted if it matches the 
 
 ### VPN Route-Based
 
-In the Route-Based VPN, a virtual interface type VTI is created. IPSec is applied directly to the tunnel through an IPSec profile, and static routes send the traffic toward the remote network through that interface.
+In the route-based VPN, static routes select a virtual tunnel interface (VTI) with an IPsec profile.
 
 ```text
 Route-Based = Tunnel0 VTI + IPSec Profile + routes
 ```
 
-In this mode, GRE is not used. The tunnel is already IPSec directly.
+The VTI uses IPsec directly without GRE encapsulation.
 
 ### VPN with GRE Tunnel
 
-In this environment, a `Tunnel0` interface is used, but the tunnel is GRE. The traffic enters the tunnel through routes, and then IPSec protects that GRE traffic between the WANs.
+In this lab the route selects `Tunnel0` and GRE encapsulates the packet. The WAN map selects that GRE traffic for IPsec.
 
 ```text
 Tunnel GRE = Tunnel0 GRE + routes + Crypto Map protecting GRE
@@ -167,9 +171,11 @@ In this environment, IPSec protects the GRE traffic between the WAN interfaces o
 | R1 | 120 | permit gre host 20.25.8.46 host 20.25.8.50 |
 | R2 | 120 | permit gre host 20.25.8.50 host 20.25.8.46 |
 
-This is different from the Policy-Based VPN. In the Policy-Based VPN, the ACL directly protected the traffic between LAN A and LAN B. In this VPN, the ACL protects GRE between the WANs. Within that GRE travels the actual traffic of the LANs.
+Read `permit gre host` from left to right. The first address is the local WAN and the second is the remote WAN. The LAN addresses remain inside the GRE packet.
 
 ## Configuration
+
+The editor blocks show the instructions prepared for the lab. IOS and VPCS screenshots document the results. `<LAB_KEY>` stands in for the key in the examples. Keep actual values out of shared output.
 
 ### Basic configuration of R1
 
@@ -180,7 +186,7 @@ hostname R1-IKEv1-GRE-Tunnel
 no ip domain-lookup
 ```
 
-The `hostname` command identifies the router within the lab. The command `no ip domain-lookup` prevents the router from attempting to resolve a command written incorrectly as a domain.
+The prompt identifies R1. The files include `no ip domain-lookup` to disable automatic lookups. A later R2 capture shows a lookup attempt at that router’s prompt.
 
 ### Configuration of the WAN interface of R1
 
@@ -188,7 +194,7 @@ The WAN interface of R1 connects to the ISP:
 
 ```cisco
 interface GigabitEthernet0/0
- description WAN-TO-ISP-G0/0
+ description WAN-HACIA-ISP-G0/0
  ip address 20.25.8.46 255.255.255.252
  no shutdown
 ```
@@ -201,7 +207,7 @@ The LAN interface of R1 connects to SW1 and functions as the gateway of PC-A:
 
 ```cisco
 interface GigabitEthernet0/1
- description LAN-A-TO-SW1-G0/0
+ description LAN-A-HACIA-SW1-G0/0
  ip address 192.168.45.1 255.255.255.0
  no shutdown
 ```
@@ -230,7 +236,7 @@ The GRE tunnel was configured on the interface `Tunnel0`:
 
 ```cisco
 interface Tunnel0
- description GRE-TUNNEL-TO-R2
+ description TUNEL-GRE-HACIA-R2
  ip address 172.16.84.1 255.255.255.252
  tunnel source GigabitEthernet0/0
  tunnel destination 20.25.8.50
@@ -258,7 +264,7 @@ This route indicates that all traffic destined for `192.168.84.0/24` must be sen
 
 #### Route the remote LAN through GRE
 
-Set `172.16.84.1/30` and `tunnel destination 20.25.8.50`. The route for `192.168.84.0/24` uses `172.16.84.2` as the next hop.
+The highlighted `172.16.84.1/30` belongs to R1. The next hop for `192.168.84.0/24` is `172.16.84.2` on GRE. The outer tunnel destination is `20.25.8.50` on the WAN.
 
 ![Route the remote LAN through GRE](images/steps/route-the-remote-lan-through-gre.png)
 
@@ -333,7 +339,7 @@ The crypto map binds the remote peer, the transform-set, and ACL 120:
 
 ```cisco
 crypto map MAP-IKEV1-GRE 10 ipsec-isakmp
- description IPSEC-PROTECTING-GRE-TO-R2
+ description IPSEC-PROTEGIENDO-GRE-HACIA-R2
  set peer 20.25.8.50
  set transform-set TS-IKEV1-GRE
  match address 120
@@ -354,13 +360,15 @@ This is mandatory because GRE traffic exits through the WAN interface of R1. If 
 
 #### Attach the crypto map to R1
 
-Under `MAP-IKEV1-GRE`, select the peer and transform set, then reference ACL `120`. Apply the map to `GigabitEthernet0/0` and save.
+On R1, `match address 120` links the ACL to `MAP-IKEV1-GRE`. The same map name appears under `GigabitEthernet0/0` and in the IPsec output. The template ends with `write memory`.
 
 ![Attach the crypto map to R1](images/steps/attach-the-crypto-map-to-r1.png)
 
 ## Device configuration files
 
-### R1-IKEv1-GRE-Tunnel.cfg
+The sections below identify devices by role. In the configuration directory, look for filenames ending in `R1-IKEv1-Tunnel-GRE_P3.cfg` and `R2-IKEv1-Tunnel-GRE_P3.cfg`. The router prompts end in `GRE-Tunnel`.
+
+### R1 and the path to LAN B
 
 This script configures R1 as the primary peer of the GRE over IPSec VPN.
 
@@ -377,7 +385,7 @@ On R1, the following is configured:
 - ACL 120 to protect GRE traffic.
 - Crypto map applied on the WAN.
 
-### R2-IKEv1-GRE-Tunnel.cfg
+### R2 and the return route
 
 This script configures R2 as the second peer of the VPN.
 
@@ -401,7 +409,7 @@ ACL `120` now selects traffic from `20.25.8.50` to `20.25.8.46`. The crypto map 
 
 ![Reverse the GRE selector on R2](images/steps/reverse-the-gre-selector-on-r2.png)
 
-### ISP.cfg
+### ISP router
 
 The ISP only has addressing on its interfaces:
 
@@ -418,7 +426,7 @@ The two `/30` links terminate on `20.25.8.45` and `20.25.8.49`. Use `no shutdown
 
 ![Activate the ISP transit links](images/steps/activate-the-isp-transit-links.png)
 
-### SW1.cfg and SW2.cfg
+### Access switches SW1 and SW2
 
 SW1 contains VLAN 10 for LAN A. SW2 contains VLAN 20 for LAN B. Both switches operate as access switches.
 
@@ -434,7 +442,7 @@ On SW2, set both access ports to VLAN `20`. The descriptions distinguish the R2 
 
 ![Assign VLAN 20 to SW2](images/steps/assign-vlan-20-to-sw2.png)
 
-### PC-A.cfg and PC-B.cfg
+### Hosts PC-A and PC-B
 
 PC-A uses the IP `192.168.45.10/24` with gateway `192.168.45.1`.
 
@@ -444,7 +452,7 @@ These PCs are used to validate communication between both LANs.
 
 ## Packet flow
 
-The general operation is as follows:
+The expected path for a request from PC-A to PC-B is as follows.
 
 1. PC-A attempts to communicate with PC-B.
 2. The traffic arrives at R1.
@@ -452,8 +460,8 @@ The general operation is as follows:
 4. R1 finds that LAN B `192.168.84.0/24` is reachable via `172.16.84.2`.
 5. The traffic enters the GRE tunnel.
 6. GRE encapsulates the original traffic.
-7. IPSec identifies the GRE traffic between `20.25.8.46` and `20.25.8.50`.
-8. IKEv1 negotiates security between R1 and R2.
+7. ACL `120` selects GRE between `20.25.8.46` and `20.25.8.50`.
+8. If security associations are needed, the routers negotiate them using IKEv1.
 9. IPSec encrypts the GRE traffic.
 10. The traffic travels protected through the ISP.
 11. R2 receives the traffic, decrypts it, decapsulates it, and delivers it to PC-B.
@@ -463,9 +471,9 @@ The general operation is as follows:
 
 ### R2 Interfaces
 
-![R2 show ip interface brief](images/MichaelRobles_2025-0845_02-R2-Show-IP-Interface-Brief_P3.png)
+![R2 show ip interface brief](images/02-r2-show-ip-interface-brief.png)
 
-R2 has the WAN interface `20.25.8.50` active, the LAN interface `192.168.84.1`, and the interface `Tunnel0` with the IP `172.16.84.2`.
+R2 shows `up/up` on the WAN at `20.25.8.50`, the LAN at `192.168.84.1` and `Tunnel0` at `172.16.84.2`. The last address is R1’s next hop for LAN B.
 
 #### Recognize a lookup at the privileged prompt
 
@@ -475,23 +483,23 @@ After the interface summary, IOS interprets `interface` as a hostname at the `#`
 
 ### Tunnel0 on R2
 
-![R2 show interface tunnel0](images/MichaelRobles_2025-0845_03-R2-Show-Interface-Tunnel0_P3.png)
+![R2 show interface tunnel0](images/03-r2-show-interface-tunnel0.png)
 
-The output confirms that `Tunnel0` is in the state `up/up`, using GRE/IP as the tunnel protocol. The tunnel source is `20.25.8.50` and the destination is `20.25.8.46`.
+`Tunnel0` shows `up/up` with `GRE/IP`, source `20.25.8.50` and destination `20.25.8.46`. This R2 view identifies the GRE endpoints. To check for protected traffic, look for protocol `47` in the IPsec associations.
 
-### Ping of the tunnel and route to LAN B
+### Tunnel ping and route to LAN B
 
-![R1 ping tunnel and route](images/MichaelRobles_2025-0845_04-R1-Ping-Tunnel-y-Route-LAN-B_P3.png)
+![R1 ping tunnel and route](images/04-r1-ping-tunnel-y-route-lan-b.png)
 
-The ping test to `172.16.84.2` confirms connectivity between the ends of the GRE tunnel. The route to `192.168.84.0/24` shows that R1 sends LAN B traffic through the tunnel.
+R1 sends five echoes from `172.16.84.1` to `172.16.84.2`. The sequence `.!!!!` and the summary `80 percent (4/5)` show that the first echo went unanswered. The capture does not establish why.
 
-The first ICMP echo timed out and the next four succeeded. IOS reports `80 percent (4/5)`. The route to `192.168.84.0/24` points to `172.16.84.2` through GRE.
+In the same console, `show ip route 192.168.84.0` identifies a static route to `192.168.84.0/24` via `172.16.84.2`. The preceding ping reaches the router. The test from PC-A checks the additional segment to PC-B.
 
 ### IKEv1 established
 
-![R1 show crypto isakmp sa](images/MichaelRobles_2025-0845_05-R1-Show-Crypto-ISAKMP-SA_P3.png)
+![R1 show crypto isakmp sa](images/05-r1-show-crypto-isakmp-sa.png)
 
-The state `QM_IDLE ACTIVE` confirms that IKEv1 negotiated correctly between R1 and R2.
+R1 lists two IPv4 rows with the WAN addresses reversed. Both show `QM_IDLE` and `ACTIVE`. The rows describe IKEv1 associations and do not count GRE packets.
 
 #### Compare the IKE entries on R2
 
@@ -501,19 +509,19 @@ The state `QM_IDLE ACTIVE` confirms that IKEv1 negotiated correctly between R1 a
 
 ### IPSec on R2
 
-![R2 show crypto ipsec sa](images/MichaelRobles_2025-0845_06-R2-Show-Crypto-IPSec-SA_P3.png)
+![R2 show crypto ipsec sa](images/06-r2-show-crypto-ipsec-sa.png)
 
-On R2, active IPSec counters are observed. It is also evident that the protected traffic uses protocol `47`, corresponding to GRE.
+On R2, `local ident` contains R2’s WAN address and `remote ident` contains R1’s. Both selectors show `47` in the `prot` field and `0` in `port`. The output records `4` encapsulations and `4` decapsulations.
 
 ### IPSec on R1
 
-![R1 show crypto ipsec sa](images/MichaelRobles_2025-0845_07-R1-Show-Crypto-IPSec-SA_P3.png)
+![R1 show crypto ipsec sa](images/07-r1-show-crypto-ipsec-sa.png)
 
-On R1, encapsulation, encryption, decapsulation, and decryption counters are also observed. This confirms that IPSec is protecting the GRE traffic.
+R1 reverses the WAN addresses and also shows `4` for `encaps`, `encrypt`, `decaps` and `decrypt`. Both routers show zero send and receive errors in these views. These are association counters. Matching the tunnel ping total does not tie individual packets to that test.
 
 #### Correct two pasted output lines
 
-IOS rejects text copied from the selector columns and marks the error with `^`. Enter the command `show crypto ipsec sa` to retrieve the counters again.
+IOS rejects two selector fragments and marks each error with `^`. The last line shows the correct command, `show crypto ipsec sa`. The response to that new query is outside the capture.
 
 ![Correct two pasted output lines](images/steps/correct-two-pasted-output-lines.png)
 
@@ -527,13 +535,15 @@ IOS rejects text copied from the selector columns and marks the error with `^`. 
 
 #### Move PC-A back to its own subnet
 
-PC-A first receives the address meant for PC-B. Correct it with `ip 192.168.45.10/24 192.168.45.1`, then retry `ping 192.168.84.10`.
+PC-A is first assigned LAN B’s host address and gateway. The second command, `ip 192.168.45.10/24 192.168.45.1`, returns the host to LAN A. VPCS confirms both values before `ping 192.168.84.10` is retried.
 
 ![Move PC-A back to its own subnet](images/steps/move-pc-a-back-to-its-own-subnet.png)
 
-![PC-A ping PC-B](images/MichaelRobles_2025-0845_08-PC-A-Ping-PC-B_P3.png)
+The next capture shows the replies after correcting PC-A.
 
-The test confirms connectivity from LAN A to LAN B.
+![PC-A ping PC-B](images/08-pc-a-ping-pc-b.png)
+
+PC-A receives sequences 1 through 5 from PC-B with `ttl=62`. This test spans both LANs.
 
 ### Ping from PC-B to PC-A
 
@@ -543,11 +553,15 @@ On PC-B, use `ip 192.168.84.10/24 192.168.84.1`. The reverse test targets `192.1
 
 ![Give PC-B its LAN B address](images/steps/give-pc-b-its-lan-b-address.png)
 
-![PC-B ping PC-A](images/MichaelRobles_2025-0845_09-PC-B-Ping-PC-A_P3.png)
+The next output belongs to the ping initiated by PC-B.
 
-The test confirms connectivity in the opposite direction, from LAN B to LAN A.
+![PC-B ping PC-A](images/09-pc-b-ping-pc-a.png)
+
+Four replies from PC-A are visible, from `icmp_seq=1` through `icmp_seq=4`, with `ttl=62`. The capture ends there. It confirms communication initiated from B but does not establish the outcome of a fifth request.
 
 ## Verification commands
+
+The file ending in `Verification-Commands_P3.txt` groups commands by device. In each pair of tunnel and route checks, the first command is for R1 and the second for R2. The captures show R1’s test and route. The reverse commands are included for reference without equivalent output in these figures.
 
 ### Interface verification
 
@@ -609,6 +623,12 @@ PC-B> ping 192.168.45.10
 ## Result
 
 PC-A and PC-B received replies in both directions. The route selected `Tunnel0`, the peer reached `QM_IDLE` and the IPsec selectors matched GRE protocol `47`.
+
+### How to isolate a failure
+
+- For `not reachable`, check [PC-A’s address and gateway](#diagnose-the-unreachable-host-on-pc-a) against its LAN before inspecting the routers.
+- If the [GRE endpoint replies](#tunnel-ping-and-route-to-lan-b) but the remote host does not, check the destination LAN route and R2’s return next hop.
+- If IKE is active and counters stay flat during a new test, compare [R2’s ACL](#reverse-the-gre-selector-on-r2) with the [IPsec selectors](#ipsec-on-r2). Check protocol `47`, the WAN addresses and the direction of traffic.
 
 ---
 
