@@ -1,12 +1,67 @@
 <p align="right"><a href="README.md">English</a></p>
 
-<h1 align="center">GRE sobre IPsec con IKEv1</h1>
+<h1 align="center">VPN de sitio a sitio con túnel GRE sobre IPsec e IKEv1</h1>
 
 [Video](https://youtu.be/opI3pn_s4aI) · [Informe técnico (PDF)](docs/Documentacion%20Tecnica%20Profesional.pdf) · [Configuraciones](scripts/)
 
 > Las capturas corresponden a la prueba original. En esta edición se han ocultado los datos de identificación. Los archivos de configuración contienen marcadores en los campos privados. Úsalos como referencia.
 
 R1 y R2 conectan las dos LAN mediante un túnel GRE en GNS3. Las listas de acceso de la WAN identifican el protocolo GRE `47` entre las direcciones públicas. IKEv1 negocia las asociaciones de seguridad e IPsec protege los paquetes encapsulados.
+
+## Índice
+
+1. [Descripción general](#descripción-general)
+2. [Objetivo del laboratorio](#objetivo-del-laboratorio)
+3. [Topología de GNS3](#topología-de-gns3)
+4. [Estructura del repositorio](#estructura-del-repositorio)
+5. [Conceptos utilizados](#conceptos-utilizados)
+6. [Comparación con los modos anteriores](#comparación-con-los-modos-anteriores)
+7. [Direccionamiento IP](#direccionamiento-ip)
+8. [VLANs utilizadas](#vlans-utilizadas)
+9. [Parámetros usados](#parámetros-usados)
+10. [Tráfico protegido por IPSec](#tráfico-protegido-por-ipsec)
+11. [Configuración](#configuración)
+12. [Explicación de los scripts](#explicación-de-los-scripts)
+13. [Funcionamiento técnico](#funcionamiento-técnico)
+14. [Pruebas de funcionamiento](#pruebas-de-funcionamiento)
+15. [Comandos de verificación](#comandos-de-verificación)
+16. [Resultado esperado](#resultado-esperado)
+17. [Resultado](#resultado)
+
+## Descripción general
+
+Este repositorio contiene la configuración, evidencias y documentación de una **VPN IPSec IKEv1 Site-to-Site con túnel GRE**.
+
+La finalidad del laboratorio es permitir la comunicación entre dos redes LAN diferentes:
+
+```text
+LAN A: 192.168.45.0/24
+LAN B: 192.168.84.0/24
+```
+
+Para lograr esto se configuró un túnel GRE entre R1 y R2. Luego ese túnel GRE fue protegido con IPSec utilizando IKEv1.
+
+```text
+GRE crea el túnel.
+IPSec protege el túnel.
+IKEv1 negocia la seguridad de IPSec.
+```
+
+## Objetivo del laboratorio
+
+El objetivo principal de este laboratorio es configurar y validar una VPN Site-to-Site punto a punto utilizando un túnel GRE protegido con IPSec IKEv1.
+
+- Una topología con dos routers peers.
+- Un router ISP como red intermedia.
+- Una LAN en cada extremo.
+- Un túnel GRE entre R1 y R2.
+- Direccionamiento lógico para la interfaz Tunnel0.
+- Rutas estáticas hacia las redes remotas por medio del túnel GRE.
+- IKEv1 para la negociación de seguridad.
+- IPSec para proteger el tráfico GRE.
+- Crypto map aplicado en la interfaz WAN.
+- Pruebas de conectividad entre PC-A y PC-B.
+- Verificación del túnel, de IKEv1 y de IPSec mediante comandos show.
 
 ## Topología de GNS3
 
@@ -17,6 +72,25 @@ PC-A --- SW1 --- R1 --- ISP --- R2 --- SW2 --- PC-B
 ![Topología general](images/01-topologia-general-vpn-ikev1-tunnel-gre.png)
 
 El diagrama identifica las dos LAN y las WAN que conecta el ISP. Para seguir un paquete, distingue la dirección final de PC-B, el siguiente salto de la ruta por GRE y el destino WAN del túnel. Los tres aparecen por separado en la configuración de R1.
+
+## Estructura del repositorio
+
+| Carpeta | Contenido de la práctica |
+| --- | --- |
+| [`scripts/`](scripts/) | Routers, switches, estaciones y una lista de consultas para cotejar las rutas y el túnel GRE. |
+| [`images/`](images/) | Topología y evidencias de la práctica. La guía enlaza 26 imágenes junto a los pasos que ilustran. |
+| `docs/` | Informe técnico enlazado en la cabecera y traducción de la licencia. |
+
+### Archivos por equipo
+
+- **ISP** · [`ISP.cfg`](scripts/ISP.cfg)
+- **PC-A** · [`PC-A.cfg`](scripts/PC-A.cfg)
+- **PC-B** · [`PC-B.cfg`](scripts/PC-B.cfg)
+- **R1** · [`R1-IKEv1-Tunnel-GRE.cfg`](scripts/R1-IKEv1-Tunnel-GRE.cfg)
+- **R2** · [`R2-IKEv1-Tunnel-GRE.cfg`](scripts/R2-IKEv1-Tunnel-GRE.cfg)
+- **SW1** · [`SW1.cfg`](scripts/SW1.cfg)
+- **SW2** · [`SW2.cfg`](scripts/SW2.cfg)
+- **Comandos de verificación** · [`Verification-Commands.txt`](scripts/Verification-Commands.txt)
 
 ## Conceptos utilizados
 
@@ -620,6 +694,17 @@ PC-A> ping 192.168.84.10
 PC-B> ping 192.168.45.10
 ```
 
+## Resultado esperado
+
+- `Tunnel0` aparezca en estado `up/up`.
+- El ping entre `172.16.84.1` y `172.16.84.2` responda.
+- Las rutas hacia las LAN remotas apunten al túnel GRE.
+- `show crypto isakmp sa` muestre `QM_IDLE ACTIVE`.
+- `show crypto ipsec sa` muestre contadores mayores que cero.
+- El tráfico protegido aparezca como GRE, protocolo `47`.
+- PC-A pueda hacer ping a PC-B.
+- PC-B pueda hacer ping a PC-A.
+
 ## Resultado
 
 PC-A y PC-B recibieron respuestas en los dos sentidos. La ruta seleccionó `Tunnel0`, la sesión llegó a `QM_IDLE` y los selectores de IPsec coincidieron con el protocolo GRE `47`.
@@ -632,4 +717,4 @@ PC-A y PC-B recibieron respuestas en los dos sentidos. La ruta seleccionó `Tunn
 
 ---
 
-Michael Robles · [Licencia MIT](docs/LICENSE.es.md)
+iClexi · [Licencia MIT](docs/LICENSE.es.md)
